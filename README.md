@@ -44,6 +44,8 @@ Qué toca en el sistema:
 - `~/.config/gtk-4.0/gtk.css` y `~/.config/gtk-{3,4}.0/settings.ini`
   (solo si no existen o son de este tema; si son tuyos, avisa y no los pisa)
 - gsettings: `gtk-theme`, `icon-theme`, `color-scheme`, `accent-color`
+- `~/.config/fuzzel/fuzzel.ini`, si existe: añade `icon-theme=Catppuccin-Mocha`
+  (fuzzel no lee el tema de iconos de GTK). Si ya tiene otro `icon-theme`, no lo toca.
 
 Para deshacerlo: `./install.sh --uninstall`. Las claves de gsettings vuelven al
 valor por defecto de GNOME, no al que tuvieras antes.

@@ -25,6 +25,34 @@ install_icons() {
     gtk-update-icon-cache -q -f "$ICONS/$THEME" 2>/dev/null || true
 }
 
+# fuzzel no lee el tema de iconos de GTK: lleva el suyo en fuzzel.ini
+FUZZEL="$CONF/fuzzel/fuzzel.ini"
+fuzzel_set() {
+    [ -f "$FUZZEL" ] || return 0
+    if grep -q "^icon-theme=$THEME\$" "$FUZZEL"; then return 0; fi
+    if grep -q '^icon-theme=' "$FUZZEL"; then
+        echo "AVISO: $FUZZEL ya tiene otro icon-theme; no lo toco (pon icon-theme=$THEME a mano)."
+        return 0
+    fi
+    tmp=$(mktemp)
+    if grep -q '^\[main\]' "$FUZZEL"; then
+        awk -v l="icon-theme=$THEME" '{print} /^\[main\]/ && !d {print l; d=1}' "$FUZZEL" > "$tmp"
+    else                                   # sin cabecera: las claves sueltas son de [main]
+        { echo "icon-theme=$THEME"; cat "$FUZZEL"; } > "$tmp"
+    fi
+    cat "$tmp" > "$FUZZEL"                 # cat y no mv: respeta enlaces simbolicos
+    rm -f "$tmp"
+    echo "fuzzel: icon-theme=$THEME"
+}
+fuzzel_unset() {
+    [ -f "$FUZZEL" ] && grep -q "^icon-theme=$THEME\$" "$FUZZEL" || return 0
+    tmp=$(mktemp)
+    grep -v "^icon-theme=$THEME\$" "$FUZZEL" > "$tmp" || true
+    cat "$tmp" > "$FUZZEL"
+    rm -f "$tmp"
+    echo "fuzzel: icon-theme eliminado"
+}
+
 case "${1:-}" in
 --icons)
     install_icons "$(saved_accent)" | grep -E '^(apps:|ok:)' || true
@@ -49,6 +77,7 @@ if [ "${1:-}" = "--uninstall" ]; then
     done
     gsettings reset org.gnome.desktop.interface gtk-theme
     gsettings reset org.gnome.desktop.interface accent-color
+    fuzzel_unset
     if [ -e "$HOOK" ]; then sudo rm -f "$HOOK" && echo "hook de pacman eliminado"; fi
     echo "desinstalado; gtk-theme vuelve al valor por defecto"
     exit 0
@@ -85,4 +114,5 @@ gsettings set org.gnome.desktop.interface gtk-theme "$THEME"
 gsettings set org.gnome.desktop.interface icon-theme "$THEME"
 gsettings set org.gnome.desktop.interface color-scheme prefer-dark
 gsettings set org.gnome.desktop.interface accent-color purple
+fuzzel_set
 echo "listo: $THEME activo. Reinicia las apps GTK abiertas para verlo."
