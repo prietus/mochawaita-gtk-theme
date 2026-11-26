@@ -1,4 +1,4 @@
-"""mochawaita: activa el tema para tu usuario y (re)genera los iconos."""
+"""mochawaita: enable the theme for your user and (re)generate the icons."""
 import argparse
 import os
 import shutil
@@ -10,7 +10,7 @@ from . import icons, theme
 from .theme import ACCENTS, DEFAULT_ACCENT, GNOME_ACCENT, theme_name
 
 REPO = Path(__file__).resolve().parents[1]
-SRC = REPO / "src" / "adw-gtk3-dark"          # solo existe en un checkout del repo
+SRC = REPO / "src" / "adw-gtk3-dark"          # only present in a repo checkout
 SYS_THEMES = Path("/usr/share/themes")
 SYS_ICONS = Path("/usr/share/icons")
 SYS_CONF = Path("/etc/mochawaita.conf")
@@ -34,11 +34,11 @@ def die(msg):
 
 def check_accent(accent):
     if accent not in ACCENTS:
-        die(f"acento desconocido: {accent}\n  opciones: {' '.join(ACCENTS)}")
+        die(f"unknown accent: {accent}\n  choices: {' '.join(ACCENTS)}")
     return accent
 
 
-# ---------------------------------------------------------------- estado ----
+# ----------------------------------------------------------------- state ----
 def gsettings(*args):
     if not shutil.which("gsettings"):
         return None
@@ -58,14 +58,14 @@ def system_accent():
 
 
 def current_accent():
-    """Acento del tema Mochawaita activo para este usuario, si lo hay."""
+    """Accent of the Mochawaita theme active for this user, if any."""
     name = gsettings("get", IFACE, "gtk-theme") or ""
     accent = name.removeprefix("Mochawaita-")
     return accent if name.startswith("Mochawaita-") and accent in ACCENTS else None
 
 
 def owned(path, mark):
-    """True si el archivo no existe o lo escribio mochawaita."""
+    """True if the file does not exist or was written by mochawaita."""
     try:
         return path.read_text(errors="replace").startswith(mark)
     except FileNotFoundError:
@@ -80,7 +80,7 @@ def fuzzel_ini():
 
 
 def fuzzel_set():
-    """fuzzel no lee el tema de iconos de GTK: lleva el suyo en fuzzel.ini."""
+    """fuzzel does not read the GTK icon theme: it has its own in fuzzel.ini."""
     f = fuzzel_ini()
     if not f.is_file():
         return
@@ -90,16 +90,16 @@ def fuzzel_set():
     if want in theirs:
         return
     if theirs:
-        print(f"AVISO: {f} ya tiene otro icon-theme; no lo toco "
-              f"(pon icon-theme={ICON_THEME} a mano).")
+        print(f"WARNING: {f} already sets another icon-theme; leaving it alone "
+              f"(set icon-theme={ICON_THEME} by hand).")
         return
     for i, ln in enumerate(lines):
         if ln.strip() == "[main]":
             lines.insert(i + 1, want)
             break
-    else:                              # sin cabecera: las claves sueltas son de [main]
+    else:                              # no header: bare keys belong to [main]
         lines.insert(0, want)
-    f.write_text("".join(lines))       # escribe a traves de enlaces simbolicos
+    f.write_text("".join(lines))       # writes through symlinks
     print(f"fuzzel: icon-theme={ICON_THEME}")
 
 
@@ -111,10 +111,10 @@ def fuzzel_unset():
     kept = [ln for ln in lines if ln.strip() != f"icon-theme={ICON_THEME}"]
     if len(kept) != len(lines):
         f.write_text("".join(kept))
-        print("fuzzel: icon-theme eliminado")
+        print("fuzzel: icon-theme removed")
 
 
-# -------------------------------------------------------------- comandos ----
+# -------------------------------------------------------------- commands ----
 def log_for(quiet):
     return (lambda *_: None) if quiet else print
 
@@ -124,37 +124,37 @@ def cmd_apply(args):
     name = theme_name(accent)
     user_themes, user_icons = data_home() / "themes", data_home() / "icons"
 
-    # tema GTK: el del paquete, o generado en el home desde un checkout
+    # GTK theme: the packaged one, or generated in the home from a checkout
     if (SYS_THEMES / name).is_dir():
         where = SYS_THEMES / name
     elif SRC.is_dir():
         where = theme.build_theme(SRC, user_themes, accent)
     else:
-        die(f"el tema {name} no esta instalado en {SYS_THEMES}")
-    print(f"tema: {where}")
+        die(f"theme {name} is not installed in {SYS_THEMES}")
+    print(f"theme: {where}")
 
-    # iconos: los de sistema (los mantiene el hook) o una copia en el home
+    # icons: the system ones (kept fresh by the hook) or a copy in the home
     sys_icons = (SYS_ICONS / ICON_THEME).is_dir()
     if (user_icons / ICON_THEME).is_dir() or not sys_icons:
         path, n, n_apps = icons.build_icons(accent, user_icons)
-        print(f"iconos: {path}  ({n} de Adwaita + {n_apps} de apps, carpetas en {accent})")
+        print(f"icons: {path}  ({n} from Adwaita + {n_apps} from apps, {accent} folders)")
     else:
         sys_acc = system_accent() or DEFAULT_ACCENT
-        print(f"iconos: {SYS_ICONS / ICON_THEME}  (carpetas en {sys_acc})")
+        print(f"icons: {SYS_ICONS / ICON_THEME}  ({sys_acc} folders)")
         if sys_acc != accent:
-            print(f"  las carpetas son de todo el sistema y siguen en {sys_acc}; para cambiarlas:\n"
+            print(f"  folders are system-wide and stay {sys_acc}; to change them:\n"
                   f"    sudo mochawaita icons --system {accent}")
 
     conf = config_home()
-    # las apps libadwaita ignoran gtk-theme: se recolorean con el gtk.css de usuario
+    # libadwaita apps ignore gtk-theme: they are recolored through the user gtk.css
     css = conf / "gtk-4.0" / "gtk.css"
     if owned(css, CSS_MARK):
         css.parent.mkdir(parents=True, exist_ok=True)
         css.write_text(theme.override_css(accent))
     else:
-        print(f"AVISO: {css} ya existe y no es de mochawaita; no lo toco.\n"
-              f"       Las apps libadwaita no cambiaran de color hasta que lo quites.")
-    # respaldo para apps que no leen gsettings (XWayland, etc.)
+        print(f"WARNING: {css} already exists and is not mochawaita's; leaving it alone.\n"
+              f"         libadwaita apps will not be recolored until you remove it.")
+    # fallback for apps that do not read gsettings (XWayland, etc.)
     for v in ("3.0", "4.0"):
         ini = conf / f"gtk-{v}" / "settings.ini"
         if owned(ini, INI_MARK):
@@ -163,7 +163,7 @@ def cmd_apply(args):
                            f"gtk-icon-theme-name={ICON_THEME}\n"
                            "gtk-application-prefer-dark-theme=true\n")
         else:
-            print(f"AVISO: {ini} ya existe; pon gtk-theme-name={name} a mano si hace falta.")
+            print(f"WARNING: {ini} already exists; set gtk-theme-name={name} by hand if needed.")
 
     if shutil.which("gsettings"):
         gsettings("set", IFACE, "gtk-theme", name)
@@ -171,9 +171,9 @@ def cmd_apply(args):
         gsettings("set", IFACE, "color-scheme", "prefer-dark")
         gsettings("set", IFACE, "accent-color", GNOME_ACCENT[accent])
     else:
-        print("AVISO: no encuentro gsettings; solo quedan los settings.ini.")
+        print("WARNING: gsettings not found; only the settings.ini files were written.")
     fuzzel_set()
-    print(f"listo: {name} activo. Reinicia las apps GTK abiertas para verlo.")
+    print(f"done: {name} is active. Restart open GTK apps to see it.")
 
 
 def cmd_revert(args):
@@ -191,77 +191,77 @@ def cmd_revert(args):
     for key in ("gtk-theme", "icon-theme", "accent-color"):
         gsettings("reset", IFACE, key)
     fuzzel_unset()
-    print("revertido: gtk-theme, icon-theme y accent-color vuelven al valor por defecto.")
+    print("reverted: gtk-theme, icon-theme and accent-color are back to their defaults.")
 
 
 def cmd_icons(args):
     log = log_for(args.quiet)
     if args.system:
         if os.geteuid() != 0:
-            die("icons --system necesita root (sudo mochawaita icons --system)")
+            die("icons --system needs root (sudo mochawaita icons --system)")
         accent = check_accent(args.accent or system_accent() or DEFAULT_ACCENT)
         if args.accent and args.accent != system_accent():
             SYS_CONF.write_text(
-                "# Acento de las carpetas del tema de iconos Mochawaita (todo el sistema).\n"
-                "# Cambialo con: sudo mochawaita icons --system <acento>\n"
+                "# Folder accent of the Mochawaita icon theme (system-wide).\n"
+                "# Change it with: sudo mochawaita icons --system <accent>\n"
                 f"accent={accent}\n")
         dest = SYS_ICONS
     else:
         accent = check_accent(args.accent or current_accent() or system_accent() or DEFAULT_ACCENT)
         dest = data_home() / "icons"
     path, n, n_apps = icons.build_icons(accent, dest, system=args.system, log=log)
-    print(f"mochawaita: {n} iconos de Adwaita + {n_apps} de apps en {path} (carpetas en {accent})")
+    print(f"mochawaita: {n} Adwaita icons + {n_apps} app icons in {path} ({accent} folders)")
 
 
 def cmd_build(args):
     if not SRC.is_dir():
-        die(f"no encuentro la base adw-gtk3 en {SRC} (build solo funciona desde el repo)")
+        die(f"adw-gtk3 base not found in {SRC} (build only works from the repo)")
     for accent in map(check_accent, args.accents or ACCENTS):
         print(theme.build_theme(SRC, args.dest, accent))
 
 
 def cmd_status(args):
     cur = current_accent()
-    print("tema activo:   ", gsettings("get", IFACE, "gtk-theme") or "?")
-    print("iconos activos:", gsettings("get", IFACE, "icon-theme") or "?")
-    for label, root in (("sistema", SYS_THEMES), ("usuario", data_home() / "themes")):
+    print("active theme:", gsettings("get", IFACE, "gtk-theme") or "?")
+    print("active icons:", gsettings("get", IFACE, "icon-theme") or "?")
+    for label, root in (("system", SYS_THEMES), ("user", data_home() / "themes")):
         found = sorted(p.name.removeprefix("Mochawaita-") for p in root.glob("Mochawaita-*"))
-        print(f"temas ({label}):", " ".join(found) or "-")
-    for label, root in (("sistema", SYS_ICONS), ("usuario", data_home() / "icons")):
-        print(f"iconos ({label}):", "si" if (root / ICON_THEME).is_dir() else "-")
-    print("acento de las carpetas de sistema:", system_accent() or f"{DEFAULT_ACCENT} (por defecto)")
+        print(f"themes ({label}):", " ".join(found) or "-")
+    for label, root in (("system", SYS_ICONS), ("user", data_home() / "icons")):
+        print(f"icons ({label}):", "yes" if (root / ICON_THEME).is_dir() else "-")
+    print("system folder accent:", system_accent() or f"{DEFAULT_ACCENT} (default)")
     if cur is None:
-        print("mochawaita no esta activo para este usuario: mochawaita apply [acento]")
+        print("mochawaita is not active for this user: mochawaita apply [accent]")
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(
         prog="mochawaita",
-        description="Catppuccin Mocha con forma de Adwaita, para GTK.",
-        epilog="acentos: " + " ".join(ACCENTS))
-    sub = p.add_subparsers(dest="cmd", required=True, metavar="comando")
+        description="Catppuccin Mocha in the shape of Adwaita, for GTK.",
+        epilog="accents: " + " ".join(ACCENTS))
+    sub = p.add_subparsers(dest="cmd", required=True, metavar="command")
 
-    a = sub.add_parser("apply", help="activa el tema y los iconos para tu usuario")
-    a.add_argument("accent", nargs="?", metavar="acento",
-                   help=f"por defecto el actual, o {DEFAULT_ACCENT}")
+    a = sub.add_parser("apply", help="enable the theme and icons for your user")
+    a.add_argument("accent", nargs="?",
+                   help=f"defaults to the current one, or {DEFAULT_ACCENT}")
     a.set_defaults(fn=cmd_apply)
 
-    r = sub.add_parser("revert", help="deshace 'apply'")
+    r = sub.add_parser("revert", help="undo 'apply'")
     r.set_defaults(fn=cmd_revert)
 
-    i = sub.add_parser("icons", help="regenera los iconos tintados")
-    i.add_argument("accent", nargs="?", metavar="acento", help="color de las carpetas")
+    i = sub.add_parser("icons", help="regenerate the tinted icons")
+    i.add_argument("accent", nargs="?", help="folder color")
     i.add_argument("--system", action="store_true",
-                   help="en /usr/share/icons, para todo el sistema (root; lo usa el hook de pacman)")
-    i.add_argument("--quiet", action="store_true", help="solo una linea de resumen")
+                   help="in /usr/share/icons, system-wide (root; used by the pacman hook)")
+    i.add_argument("--quiet", action="store_true", help="print only a one-line summary")
     i.set_defaults(fn=cmd_icons)
 
-    b = sub.add_parser("build", help="genera los temas GTK en un directorio (empaquetado)")
+    b = sub.add_parser("build", help="generate the GTK themes into a directory (packaging)")
     b.add_argument("dest", type=Path, metavar="dir")
-    b.add_argument("accents", nargs="*", metavar="acento", help="por defecto, todos")
+    b.add_argument("accents", nargs="*", metavar="accent", help="all of them by default")
     b.set_defaults(fn=cmd_build)
 
-    s = sub.add_parser("status", help="muestra que hay instalado y activo")
+    s = sub.add_parser("status", help="show what is installed and active")
     s.set_defaults(fn=cmd_status)
 
     args = p.parse_args(argv)

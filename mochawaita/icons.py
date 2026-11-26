@@ -1,8 +1,8 @@
-"""Genera el tema de iconos "Mochawaita": los iconos a color de Adwaita
-(carpetas, tipos de archivo, dispositivos...) y los de las aplicaciones
-instaladas (hicolor + pixmaps), tintados con la paleta Catppuccin Mocha.
-Lo demas (simbolicos incluidos, que GTK ya pinta con el color del texto) se
-hereda de Adwaita.
+"""Generate the "Mochawaita" icon theme: the full-color Adwaita icons (folders,
+file types, devices...) and the icons of installed applications (hicolor +
+pixmaps), tinted with the Catppuccin Mocha palette. Everything else (including
+symbolic icons, which GTK already paints in the text color) is inherited from
+Adwaita.
 """
 import colorsys
 import os
@@ -17,18 +17,18 @@ from .theme import ACCENTS, HUES, P, rgb
 
 ICON_THEME = "Mochawaita"
 ADWAITA = Path("/usr/share/icons/Adwaita")
-DIRS = {  # dir -> (contexto, tipo)
+DIRS = {  # dir -> icon context
     "scalable/places": "Places", "scalable/mimetypes": "MimeTypes",
     "scalable/devices": "Devices", "scalable/status": "Status",
     "16x16/places": "Places", "16x16/mimetypes": "MimeTypes",
     "16x16/devices": "Devices", "16x16/emblems": "Emblems",
 }
-L_MID = 0.50   # luminosidad de un color "puro" en los iconos originales
-HILITE = (244, 246, 253)   # brillos: casi blanco, con el matiz frio de text
+L_MID = 0.50   # lightness of a "pure" color in the original icons
+HILITE = (244, 246, 253)   # highlights: near white, with the cool tint of text
 NEUTRAL_GAMMA = 1.8
-DIM = 0.28         # cuanto se oscurecen los colores hacia mantle (0 = pastel puro)
-DIM_NEUTRAL = 0.14 # idem para los grises; los blancos no se oscurecen (ver _neutral)
-L_REF = 0.80   # los tonos claros de Adwaita caen sobre el pastel de Mocha
+DIM = 0.28         # how much colors are darkened toward mantle (0 = pure pastel)
+DIM_NEUTRAL = 0.14 # same for greys; whites are not darkened (see _neutral)
+L_REF = 0.80   # Adwaita's light shades land on the Mocha pastel
 
 
 def _hls(c):
@@ -44,9 +44,9 @@ def _dim(c, amount=None):
 
 
 def _neutral(light):
-    """Grises: los medios y claros bajan a overlay/surface para hacer de fondo.
-    Los blancos de verdad se quedan claros y sin oscurecer, para que los
-    detalles blancos (letras, simbolos) destaquen sobre los colores."""
+    """Greys: mid and light ones drop to overlay/surface so they act as a
+    backdrop. True whites stay light and undimmed, so white details (letters,
+    symbols) stand out against the colors."""
     c = _lerp(rgb("crust"), rgb("text"), light ** NEUTRAL_GAMMA)
     white = max(0.0, min(1.0, (light - 0.82) / 0.18))
     c = _lerp(c, HILITE, 0.35 * white)
@@ -54,10 +54,10 @@ def _neutral(light):
 
 
 def _shade(name, light):
-    """Tono Mocha para un color de luminosidad dada, sin recortar el rango:
-    un color puro (L~0.5) cae en el pastel tal cual, los mas oscuros se apagan
-    hacia mantle y los mas claros suben hacia blanco. Asi se conserva el
-    sombreado del icono en vez de aplanarlo."""
+    """Mocha shade for a color of the given lightness, without clipping the
+    range: a pure color (L~0.5) lands on the pastel as is, darker ones fade
+    toward mantle and lighter ones rise toward white. This keeps the icon's
+    shading instead of flattening it."""
     target = rgb(name)
     if light <= L_MID:
         return _dim(_lerp(rgb("mantle"), target, 0.12 + 0.88 * (light / L_MID) ** 0.85))
@@ -66,16 +66,16 @@ def _shade(name, light):
 
 @lru_cache(maxsize=None)
 def tint(c, folder, accent=None):
-    """Color Adwaita -> Mocha conservando el sombreado relativo. Con folder,
-    el azul de las carpetas pasa al acento."""
+    """Adwaita color -> Mocha, keeping the relative shading. With folder, the
+    folder blue becomes the accent."""
     hue, light, sat = _hls(c)
     neutral = _neutral(light)
     if sat < 0.12:
         out = neutral
     else:
-        if folder and accent and 0.5 <= hue <= 0.72:                 # azul carpeta -> acento
+        if folder and accent and 0.5 <= hue <= 0.72:                 # folder blue -> accent
             target = accent
-        elif sat < 0.5 and 0.04 < hue < 0.13:             # marrones
+        elif sat < 0.5 and 0.04 < hue < 0.13:             # browns
             target = "flamingo"
         else:
             def dist(n):
@@ -117,14 +117,14 @@ def tint_png(src, dst, folder, accent):
     im.save(dst)
 
 
-# ------------------------------------------------- iconos de aplicaciones ---
-RASTER = 256                       # lado maximo de los PNG generados
+# ------------------------------------------------------ application icons ---
+RASTER = 256                       # largest side of the generated PNGs
 APP_SVG, APP_PNG = "scalable/apps", "256x256/apps"
 _ANCHORS = sorted((_hls(rgb(n))[0], n) for n in HUES)
 
 def tint_smooth(c):
-    """Como tint(), pero mezclando entre los dos tonos Mocha vecinos para que
-    los degradados de los PNG no hagan bandas."""
+    """Like tint(), but blending between the two neighbouring Mocha hues so
+    gradients in PNGs do not band."""
     hue, light, sat = _hls(c)
     neutral = _neutral(light)
     if sat < 0.02:
@@ -136,7 +136,7 @@ def tint_smooth(c):
         off = (hue - h0) % 1.0
         if off <= span:
             t = off / span if span else 0.0
-            for _ in range(2):                      # pegarse al tono mas cercano
+            for _ in range(2):                      # stick to the nearest hue
                 t = t * t * (3 - 2 * t)
             col = _lerp(_shade(a, light), _shade(b, light), t)
             break
@@ -173,8 +173,8 @@ NAMED_SVG = re.compile(r"((?:fill|stroke|stop-color|flood-color|color)\s*[:=]\s*
 
 
 def tint_app_svg(src, dst):
-    """SVG de app: se retinta el texto si es vectorial puro; si lleva imagenes
-    incrustadas o CSS raro se rasteriza y se tinta por pixeles."""
+    """App SVG: recolor the source if it is pure vector; if it embeds images it
+    is rasterized and tinted per pixel instead (returns False)."""
     try:
         text = src.read_text()
     except (UnicodeDecodeError, OSError):
@@ -200,7 +200,7 @@ SYSTEM_DIRS = ["/usr/local/share", "/usr/share", "/var/lib/flatpak/exports/share
 
 
 def data_dirs(system=False):
-    """Donde buscar apps. system: solo rutas de sistema (hook de pacman, root)."""
+    """Where to look for apps. system: system paths only (pacman hook, root)."""
     if system:
         cand = SYSTEM_DIRS
     else:
@@ -229,9 +229,9 @@ def desktop_icon_names(dirs):
 
 
 def find_app_icons(dirs):
-    """nombre -> mejor archivo fuente (SVG si hay; si no, el PNG mas grande)."""
+    """name -> best source file (SVG if any; otherwise the largest PNG)."""
     wanted = desktop_icon_names(dirs)
-    best = {}        # nombre -> (puntuacion, ruta)
+    best = {}        # name -> (score, path)
 
     def offer(name, score, path):
         if name.endswith("-symbolic") or name.endswith("-symbolic-rtl"):
@@ -240,7 +240,7 @@ def find_app_icons(dirs):
             best[name] = (score, path)
 
     for rank, d in enumerate(dirs):
-        prio = -rank * 0.001                      # ante empate gana el primer dir
+        prio = -rank * 0.001                      # on a tie the first dir wins
         hic = d / "icons" / "hicolor"
         if hic.is_dir():
             for sized in hic.iterdir():
@@ -290,15 +290,15 @@ def build_apps(out, dirs, log):
             else:
                 tint_raster(Image.open(path), png_dir / f"{name}.png")
             n_png += 1
-        except Exception as e:                    # un icono roto no para el resto
+        except Exception as e:                    # one broken icon must not stop the rest
             failed.append(f"{name} ({type(e).__name__})")
     if failed:
-        log("  no se pudieron tintar: " + ", ".join(failed))
+        log("  could not be tinted: " + ", ".join(failed))
     if absolute:
-        log("  con ruta absoluta en su .desktop (no se pueden sustituir por tema): "
+        log("  absolute icon path in their .desktop (a theme cannot override them): "
             + ", ".join(absolute))
     if missing:
-        log(f"  {len(missing)} apps usan iconos de Adwaita u otros temas (heredados): "
+        log(f"  {len(missing)} apps use icons from Adwaita or other themes (inherited): "
             + ", ".join(missing[:12]) + (" ..." if len(missing) > 12 else ""))
     sections = [
         f"[{APP_SVG}]\nContext=Applications\nSize=128\nMinSize=8\nMaxSize=512\nType=Scalable\n",
@@ -308,10 +308,10 @@ def build_apps(out, dirs, log):
 
 
 def build_icons(accent, dest_root, system=False, log=print):
-    """Genera dest_root/Mochawaita y lo sustituye de una vez. Devuelve
-    (ruta, n_iconos_adwaita, n_iconos_apps)."""
+    """Generate dest_root/Mochawaita and swap it in at once. Returns
+    (path, n_adwaita_icons, n_app_icons)."""
     if accent not in ACCENTS:
-        raise ValueError(f"acento desconocido: {accent}")
+        raise ValueError(f"unknown accent: {accent}")
     dest_root = Path(dest_root)
     dest_root.mkdir(parents=True, exist_ok=True)
     final, out = dest_root / ICON_THEME, dest_root / f".{ICON_THEME}.tmp"
@@ -325,7 +325,7 @@ def build_icons(accent, dest_root, system=False, log=print):
         o = out / d
         o.mkdir(parents=True)
         for f in sorted(s.iterdir()):
-            # las carpetas normales se piden como mimetypes/inode-directory
+            # plain folders are requested as mimetypes/inode-directory
             folder = d.endswith("/places") or "directory" in f.name or "folder" in f.name
             if f.is_symlink():
                 os.symlink(os.readlink(f), o / f.name)
@@ -344,7 +344,7 @@ def build_icons(accent, dest_root, system=False, log=print):
     dirs = ",".join([d for d in DIRS if (out / d).is_dir()] + [APP_SVG, APP_PNG])
     (out / "index.theme").write_text(
         f"[Icon Theme]\nName={ICON_THEME}\n"
-        f"Comment=Adwaita y apps tintados con Catppuccin Mocha ({accent})\n"
+        f"Comment=Adwaita and app icons tinted with Catppuccin Mocha ({accent})\n"
         f"Example=folder\nInherits=Adwaita,AdwaitaLegacy,hicolor\nDirectories={dirs}\n\n"
         + "\n".join(sections)
     )
