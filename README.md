@@ -1,4 +1,6 @@
-# Catppuccin Mocha para GTK
+# Mochawaita
+
+**Catppuccin Mocha con forma de Adwaita, para GTK.**
 
 Tema GTK completo con la paleta [Catppuccin Mocha](https://catppuccin.com/palette),
 con la forma de Adwaita/libadwaita. Incluye un tema de iconos que tiñe los
