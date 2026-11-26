@@ -28,6 +28,11 @@ DIRS = {  # dir -> (contexto, tipo)
     "16x16/places": "Places", "16x16/mimetypes": "MimeTypes",
     "16x16/devices": "Devices", "16x16/emblems": "Emblems",
 }
+L_MID = 0.50   # luminosidad de un color "puro" en los iconos originales
+HILITE = (244, 246, 253)   # brillos: casi blanco, con el matiz frio de text
+NEUTRAL_GAMMA = 1.8
+DIM = 0.28         # cuanto se oscurecen los colores hacia mantle (0 = pastel puro)
+DIM_NEUTRAL = 0.14 # idem para los grises; los blancos no se oscurecen (ver _neutral)
 L_REF = 0.80   # los tonos claros de Adwaita caen sobre el pastel de Mocha
 
 
@@ -39,19 +44,36 @@ def _lerp(a, b, t):
     return tuple(x + (y - x) * t for x, y in zip(a, b))
 
 
+def _dim(c, amount=None):
+    return _lerp(c, rgb("mantle"), DIM if amount is None else amount)
+
+
+def _neutral(light):
+    """Grises: los medios y claros bajan a overlay/surface para hacer de fondo.
+    Los blancos de verdad se quedan claros y sin oscurecer, para que los
+    detalles blancos (letras, simbolos) destaquen sobre los colores."""
+    c = _lerp(rgb("crust"), rgb("text"), light ** NEUTRAL_GAMMA)
+    white = max(0.0, min(1.0, (light - 0.82) / 0.18))
+    c = _lerp(c, HILITE, 0.35 * white)
+    return _dim(c, DIM_NEUTRAL * (1 - white))
+
+
 def _shade(name, light):
-    """Tono Mocha para un color de luminosidad dada: los claros quedan en el
-    pastel tal cual; los oscuros se apagan mezclando con mantle (asi no salen
-    colores vivos que no son de la paleta)."""
-    w = max(0.0, min(1.0, light / 0.6))
-    return _lerp(rgb("mantle"), rgb(name), 0.45 + 0.55 * w)
+    """Tono Mocha para un color de luminosidad dada, sin recortar el rango:
+    un color puro (L~0.5) cae en el pastel tal cual, los mas oscuros se apagan
+    hacia mantle y los mas claros suben hacia blanco. Asi se conserva el
+    sombreado del icono en vez de aplanarlo."""
+    target = rgb(name)
+    if light <= L_MID:
+        return _dim(_lerp(rgb("mantle"), target, 0.12 + 0.88 * (light / L_MID) ** 0.85))
+    return _dim(_lerp(target, HILITE, 0.3 * ((light - L_MID) / (1 - L_MID)) ** 1.5))
 
 
 @lru_cache(maxsize=None)
 def tint(c, folder):
     """Color Adwaita -> Mocha conservando el sombreado relativo."""
     hue, light, sat = _hls(c)
-    neutral = _lerp(rgb("crust"), rgb("text"), light)
+    neutral = _neutral(light)
     if sat < 0.12:
         out = neutral
     else:
@@ -67,7 +89,7 @@ def tint(c, folder):
         if folder and target == ACCENT:
             th, tl, ts = _hls(rgb(target))
             nl = max(0.15, min(tl + 0.05, tl + (light - L_REF) * 0.6))
-            col = tuple(x * 255 for x in colorsys.hls_to_rgb(th, nl, ts))
+            col = _dim(tuple(x * 255 for x in colorsys.hls_to_rgb(th, nl, ts)))
         else:
             col = _shade(target, light)
         out = _lerp(neutral, col, min(1.0, sat / 0.4))
@@ -111,7 +133,7 @@ def tint_smooth(c):
     """Como tint(), pero mezclando entre los dos tonos Mocha vecinos para que
     los degradados de los PNG no hagan bandas."""
     hue, light, sat = _hls(c)
-    neutral = _lerp(rgb("crust"), rgb("text"), light)
+    neutral = _neutral(light)
     if sat < 0.02:
         return neutral
     n = len(_ANCHORS)
