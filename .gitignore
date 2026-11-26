@@ -1,4 +1,6 @@
 __pycache__/
-.accent
-# iconos generados a partir de las apps de cada maquina
-icons/
+# makepkg
+packaging/arch/src/
+packaging/arch/pkg/
+packaging/arch/mochawaita-gtk-theme-git/
+*.pkg.tar.*

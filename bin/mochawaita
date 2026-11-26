@@ -1,0 +1,15 @@
+#!/usr/bin/python3
+"""Lanzador de mochawaita: funciona desde el repo y una vez instalado."""
+import sys
+from pathlib import Path
+
+for lib in (Path(__file__).resolve().parents[1], Path("/usr/lib/mochawaita")):
+    if (lib / "mochawaita" / "cli.py").is_file():
+        sys.path.insert(0, str(lib))
+        break
+else:
+    sys.exit("mochawaita: no encuentro el modulo (esperado en /usr/lib/mochawaita)")
+
+from mochawaita.cli import main  # noqa: E402
+
+main()

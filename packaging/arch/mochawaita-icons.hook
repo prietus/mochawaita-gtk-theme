@@ -1,0 +1,15 @@
+[Trigger]
+Type = Path
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Target = usr/share/icons/hicolor/*/apps/*
+Target = usr/share/icons/Adwaita/*
+Target = usr/share/pixmaps/*
+Target = usr/share/applications/*.desktop
+Target = usr/lib/mochawaita/*
+
+[Action]
+Description = Tintando iconos con Mochawaita...
+When = PostTransaction
+Exec = /usr/bin/mochawaita icons --system --quiet

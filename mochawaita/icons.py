@@ -1,13 +1,8 @@
-#!/usr/bin/env python3
-"""Genera el tema de iconos "Catppuccin-Mocha": los iconos a color de Adwaita
-(carpetas, tipos de archivo, dispositivos...) retenidos a la paleta Mocha.
-Ademas busca los iconos de las aplicaciones instaladas (hicolor + pixmaps en
-todos los XDG_DATA_DIRS) y los tinta tambien; al instalar apps nuevas basta
-con volver a ejecutar ./install.sh.
-Todo lo demas (simbolicos incluidos, que GTK ya pinta con el color del texto)
-se hereda de Adwaita.
-
-Uso: ./icons.py [acento]     las carpetas toman el color de acento
+"""Genera el tema de iconos "Mochawaita": los iconos a color de Adwaita
+(carpetas, tipos de archivo, dispositivos...) y los de las aplicaciones
+instaladas (hicolor + pixmaps), tintados con la paleta Catppuccin Mocha.
+Lo demas (simbolicos incluidos, que GTK ya pinta con el color del texto) se
+hereda de Adwaita.
 """
 import colorsys
 import os
@@ -18,10 +13,10 @@ import tempfile
 from functools import lru_cache
 from pathlib import Path
 
-from build import ACCENT, HUES, NAME, P, ROOT, rgb
+from .theme import ACCENTS, HUES, P, rgb
 
-SRC = Path("/usr/share/icons/Adwaita")
-OUT = ROOT / "icons" / NAME
+ICON_THEME = "Mochawaita"
+ADWAITA = Path("/usr/share/icons/Adwaita")
 DIRS = {  # dir -> (contexto, tipo)
     "scalable/places": "Places", "scalable/mimetypes": "MimeTypes",
     "scalable/devices": "Devices", "scalable/status": "Status",
@@ -70,15 +65,16 @@ def _shade(name, light):
 
 
 @lru_cache(maxsize=None)
-def tint(c, folder):
-    """Color Adwaita -> Mocha conservando el sombreado relativo."""
+def tint(c, folder, accent=None):
+    """Color Adwaita -> Mocha conservando el sombreado relativo. Con folder,
+    el azul de las carpetas pasa al acento."""
     hue, light, sat = _hls(c)
     neutral = _neutral(light)
     if sat < 0.12:
         out = neutral
     else:
-        if folder and 0.5 <= hue <= 0.72:                 # azul carpeta -> acento
-            target = ACCENT
+        if folder and accent and 0.5 <= hue <= 0.72:                 # azul carpeta -> acento
+            target = accent
         elif sat < 0.5 and 0.04 < hue < 0.13:             # marrones
             target = "flamingo"
         else:
@@ -86,7 +82,7 @@ def tint(c, folder):
                 d = abs(_hls(rgb(n))[0] - hue)
                 return min(d, 1 - d)
             target = min(HUES, key=dist)
-        if folder and target == ACCENT:
+        if folder and target == accent:
             th, tl, ts = _hls(rgb(target))
             nl = max(0.15, min(tl + 0.05, tl + (light - L_REF) * 0.6))
             col = _dim(tuple(x * 255 for x in colorsys.hls_to_rgb(th, nl, ts)))
@@ -99,17 +95,17 @@ def tint(c, folder):
 HEX = re.compile(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-zA-Z_-])")
 
 
-def tint_svg(src, dst, folder):
+def tint_svg(src, dst, folder, accent):
     def sub(m):
         h = m.group(1)
         if len(h) == 3:
             h = "".join(ch * 2 for ch in h)
         c = tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
-        return "#%02x%02x%02x" % tint(c, folder)
+        return "#%02x%02x%02x" % tint(c, folder, accent)
     dst.write_text(HEX.sub(sub, src.read_text()))
 
 
-def tint_png(src, dst, folder):
+def tint_png(src, dst, folder, accent):
     from PIL import Image
     im = Image.open(src).convert("RGBA")
     px = im.load()
@@ -117,7 +113,7 @@ def tint_png(src, dst, folder):
         for x in range(im.width):
             r, g, b, a = px[x, y]
             if a:
-                px[x, y] = tint((r, g, b), folder) + (a,)
+                px[x, y] = tint((r, g, b), folder, accent) + (a,)
     im.save(dst)
 
 
@@ -125,9 +121,6 @@ def tint_png(src, dst, folder):
 RASTER = 256                       # lado maximo de los PNG generados
 APP_SVG, APP_PNG = "scalable/apps", "256x256/apps"
 _ANCHORS = sorted((_hls(rgb(n))[0], n) for n in HUES)
-
-
-
 
 def tint_smooth(c):
     """Como tint(), pero mezclando entre los dos tonos Mocha vecinos para que
@@ -203,14 +196,19 @@ def tint_app_svg(src, dst):
     return True
 
 
-def data_dirs():
-    home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
-    rest = (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
-    # siempre tambien Flatpak, aunque el entorno venga vacio (hook de pacman)
-    rest += [str(home / "flatpak/exports/share"), "/var/lib/flatpak/exports/share"]
+SYSTEM_DIRS = ["/usr/local/share", "/usr/share", "/var/lib/flatpak/exports/share"]
+
+
+def data_dirs(system=False):
+    """Donde buscar apps. system: solo rutas de sistema (hook de pacman, root)."""
+    if system:
+        cand = SYSTEM_DIRS
+    else:
+        home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+        env = (os.environ.get("XDG_DATA_DIRS") or "").split(":")
+        cand = [home, *filter(None, env), home / "flatpak/exports/share", *SYSTEM_DIRS]
     seen, out = set(), []
-    for d in [home, *map(Path, filter(None, rest))]:
-        d = Path(d)
+    for d in map(Path, cand):
         if d not in seen and d.is_dir():
             seen.add(d)
             out.append(d)
@@ -230,9 +228,8 @@ def desktop_icon_names(dirs):
     return names
 
 
-def find_app_icons():
+def find_app_icons(dirs):
     """nombre -> mejor archivo fuente (SVG si hay; si no, el PNG mas grande)."""
-    dirs = data_dirs()
     wanted = desktop_icon_names(dirs)
     best = {}        # nombre -> (puntuacion, ruta)
 
@@ -270,10 +267,10 @@ def find_app_icons():
     return {n: p for n, (_, p) in best.items()}, absolute, missing
 
 
-def build_apps():
+def build_apps(out, dirs, log):
     from PIL import Image
-    icons, absolute, missing = find_app_icons()
-    svg_dir, png_dir = OUT / APP_SVG, OUT / APP_PNG
+    icons, absolute, missing = find_app_icons(dirs)
+    svg_dir, png_dir = out / APP_SVG, out / APP_PNG
     svg_dir.mkdir(parents=True, exist_ok=True)
     png_dir.mkdir(parents=True, exist_ok=True)
     n_svg = n_png = 0
@@ -295,31 +292,37 @@ def build_apps():
             n_png += 1
         except Exception as e:                    # un icono roto no para el resto
             failed.append(f"{name} ({type(e).__name__})")
-    print(f"apps: {n_svg} SVG + {n_png} PNG tintados")
     if failed:
-        print("  no se pudieron tintar:", ", ".join(failed))
+        log("  no se pudieron tintar: " + ", ".join(failed))
     if absolute:
-        print("  con ruta absoluta en su .desktop (no se pueden sustituir por tema):",
-              ", ".join(absolute))
-    stock = [n for n in missing]
-    if stock:
-        print(f"  {len(stock)} apps usan iconos de Adwaita u otros temas (heredados):",
-              ", ".join(stock[:12]) + (" ..." if len(stock) > 12 else ""))
-    return [
+        log("  con ruta absoluta en su .desktop (no se pueden sustituir por tema): "
+            + ", ".join(absolute))
+    if missing:
+        log(f"  {len(missing)} apps usan iconos de Adwaita u otros temas (heredados): "
+            + ", ".join(missing[:12]) + (" ..." if len(missing) > 12 else ""))
+    sections = [
         f"[{APP_SVG}]\nContext=Applications\nSize=128\nMinSize=8\nMaxSize=512\nType=Scalable\n",
         f"[{APP_PNG}]\nContext=Applications\nSize={RASTER}\nMinSize=8\nMaxSize=512\nType=Scalable\n",
     ]
+    return sections, n_svg + n_png
 
 
-def main():
-    if OUT.exists():
-        shutil.rmtree(OUT)
+def build_icons(accent, dest_root, system=False, log=print):
+    """Genera dest_root/Mochawaita y lo sustituye de una vez. Devuelve
+    (ruta, n_iconos_adwaita, n_iconos_apps)."""
+    if accent not in ACCENTS:
+        raise ValueError(f"acento desconocido: {accent}")
+    dest_root = Path(dest_root)
+    dest_root.mkdir(parents=True, exist_ok=True)
+    final, out = dest_root / ICON_THEME, dest_root / f".{ICON_THEME}.tmp"
+    if out.exists():
+        shutil.rmtree(out)
     sections, count = [], 0
     for d, context in DIRS.items():
-        s = SRC / d
+        s = ADWAITA / d
         if not s.is_dir():
             continue
-        o = OUT / d
+        o = out / d
         o.mkdir(parents=True)
         for f in sorted(s.iterdir()):
             # las carpetas normales se piden como mimetypes/inode-directory
@@ -327,24 +330,28 @@ def main():
             if f.is_symlink():
                 os.symlink(os.readlink(f), o / f.name)
             elif f.suffix == ".svg":
-                tint_svg(f, o / f.name, folder)
+                tint_svg(f, o / f.name, folder, accent)
                 count += 1
             elif f.suffix == ".png":
-                tint_png(f, o / f.name, folder)
+                tint_png(f, o / f.name, folder, accent)
                 count += 1
         if d.startswith("scalable"):
             sections.append(f"[{d}]\nContext={context}\nSize=128\nMinSize=8\nMaxSize=512\nType=Scalable\n")
         else:
             sections.append(f"[{d}]\nContext={context}\nSize=16\nType=Fixed\n")
-    sections += build_apps()
-    dirs = ",".join([d for d in DIRS if (OUT / d).is_dir()] + [APP_SVG, APP_PNG])
-    (OUT / "index.theme").write_text(
-        f"[Icon Theme]\nName={NAME}\nComment=Adwaita tintado con Catppuccin Mocha ({ACCENT})\n"
+    app_sections, n_apps = build_apps(out, data_dirs(system), log)
+    sections += app_sections
+    dirs = ",".join([d for d in DIRS if (out / d).is_dir()] + [APP_SVG, APP_PNG])
+    (out / "index.theme").write_text(
+        f"[Icon Theme]\nName={ICON_THEME}\n"
+        f"Comment=Adwaita y apps tintados con Catppuccin Mocha ({accent})\n"
         f"Example=folder\nInherits=Adwaita,AdwaitaLegacy,hicolor\nDirectories={dirs}\n\n"
         + "\n".join(sections)
     )
-    print(f"ok: {OUT}  ({count} iconos, carpetas en {ACCENT})")
-
-
-if __name__ == "__main__":
-    main()
+    if final.exists():
+        shutil.rmtree(final)
+    out.rename(final)
+    if shutil.which("gtk-update-icon-cache"):
+        subprocess.run(["gtk-update-icon-cache", "-q", "-f", str(final)],
+                       check=False, capture_output=True)
+    return final, count, n_apps

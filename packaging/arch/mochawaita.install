@@ -1,0 +1,12 @@
+post_install() {
+    echo ":: Para activar el tema en tu usuario:  mochawaita apply [acento]"
+    echo "   Acentos: rosewater flamingo pink mauve red maroon peach yellow"
+    echo "            green teal sky sapphire blue lavender"
+}
+
+pre_remove() {
+    # generado por el hook, no pertenece al paquete
+    rm -rf /usr/share/icons/Mochawaita /usr/share/icons/.Mochawaita.tmp
+    echo ":: Si lo tenias activo, cada usuario puede volver atras con gsettings"
+    echo "   o ejecutando 'mochawaita revert' ANTES de desinstalar."
+}

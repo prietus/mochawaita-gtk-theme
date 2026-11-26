@@ -1,22 +1,13 @@
-#!/usr/bin/env python3
-"""Genera el tema GTK "Catppuccin-Mocha" a partir de adw-gtk3-dark.
-
-Base:    src/adw-gtk3-dark  (adw-gtk3 v6.5, LGPL-2.1, lassekongo83/adw-gtk3)
-Salida:  Catppuccin-Mocha/  (tema GTK3 + GTK4)
-         libadwaita/gtk.css (override para apps libadwaita -> ~/.config/gtk-4.0/gtk.css)
-
-Uso: ./build.py [acento]     acento por defecto: mauve
+"""Genera los temas GTK Mochawaita-<acento> recoloreando adw-gtk3-dark
+(adw-gtk3 v6.5, LGPL-2.1, lassekongo83/adw-gtk3) con la paleta Catppuccin Mocha.
 """
 import colorsys
 import re
 import shutil
-import sys
+from functools import lru_cache
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
-SRC = ROOT / "src" / "adw-gtk3-dark"
-OUT = ROOT / "Catppuccin-Mocha"
-NAME = "Catppuccin-Mocha"
+BASE = "adw-gtk3 v6.5"
 
 # --------------------------------------------------------------- paleta ----
 P = dict(
@@ -34,9 +25,18 @@ ACCENTS = ["rosewater", "flamingo", "pink", "mauve", "red", "maroon", "peach",
 NEUTRALS = ["text", "subtext1", "subtext0", "overlay2", "overlay1", "overlay0",
             "surface2", "surface1", "surface0", "base", "mantle", "crust"]
 
-ACCENT = sys.argv[1] if len(sys.argv) > 1 else "mauve"
-if ACCENT not in ACCENTS:
-    sys.exit(f"acento desconocido: {ACCENT} (opciones: {', '.join(ACCENTS)})")
+DEFAULT_ACCENT = "mauve"
+# acento Mocha -> nombre de acento de GNOME (gsettings accent-color)
+GNOME_ACCENT = {
+    "rosewater": "pink", "flamingo": "pink", "pink": "pink", "mauve": "purple",
+    "red": "red", "maroon": "red", "peach": "orange", "yellow": "yellow",
+    "green": "green", "teal": "teal", "sky": "blue", "sapphire": "blue",
+    "blue": "blue", "lavender": "purple",
+}
+
+
+def theme_name(accent):
+    return f"Mochawaita-{accent}"
 
 
 def rgb(name):
@@ -54,36 +54,38 @@ def mix(a, b, f=0.5):
     return "#%02x%02x%02x" % tuple(round(x + (y - x) * f) for x, y in zip(ca, cb))
 
 
-# Colores semanticos de libadwaita -> Mocha
-SEM = {
-    "accent_bg_color": P[ACCENT], "accent_fg_color": P["crust"], "accent_color": P[ACCENT],
-    "destructive_bg_color": P["red"], "destructive_fg_color": P["crust"], "destructive_color": P["red"],
-    "success_bg_color": P["green"], "success_fg_color": P["crust"], "success_color": P["green"],
-    "warning_bg_color": P["yellow"], "warning_fg_color": P["crust"], "warning_color": P["yellow"],
-    "error_bg_color": P["red"], "error_fg_color": P["crust"], "error_color": P["red"],
-    "window_bg_color": P["base"], "window_fg_color": P["text"],
-    "view_bg_color": P["base"], "view_fg_color": P["text"],
-    "headerbar_bg_color": P["mantle"], "headerbar_fg_color": P["text"],
-    "headerbar_border_color": P["text"], "headerbar_backdrop_color": P["base"],
-    "headerbar_shade_color": rgba("crust", 0.36),
-    "headerbar_darker_shade_color": rgba("crust", 0.9),
-    "sidebar_bg_color": P["mantle"], "sidebar_fg_color": P["text"],
-    "sidebar_backdrop_color": P["mantle"],
-    "sidebar_shade_color": rgba("crust", 0.25), "sidebar_border_color": rgba("crust", 0.36),
-    "secondary_sidebar_bg_color": mix("base", "mantle"), "secondary_sidebar_fg_color": P["text"],
-    "secondary_sidebar_backdrop_color": mix("base", "mantle"),
-    "secondary_sidebar_shade_color": rgba("crust", 0.25),
-    "secondary_sidebar_border_color": rgba("crust", 0.36),
-    "card_bg_color": rgba("text", 0.06), "card_fg_color": P["text"],
-    "card_shade_color": rgba("crust", 0.36),
-    "dialog_bg_color": P["base"], "dialog_fg_color": P["text"],
-    "popover_bg_color": P["surface0"], "popover_fg_color": P["text"],
-    "popover_shade_color": rgba("crust", 0.25),
-    "thumbnail_bg_color": P["surface0"], "thumbnail_fg_color": P["text"],
-    "shade_color": rgba("crust", 0.25),
-    "scrollbar_outline_color": rgba("crust", 0.95),
-    "panel_bg_color": P["crust"], "panel_fg_color": P["text"],
-}
+def semantic(accent):
+    """Colores semanticos de libadwaita -> Mocha."""
+    return {
+        "accent_bg_color": P[accent], "accent_fg_color": P["crust"], "accent_color": P[accent],
+        "destructive_bg_color": P["red"], "destructive_fg_color": P["crust"], "destructive_color": P["red"],
+        "success_bg_color": P["green"], "success_fg_color": P["crust"], "success_color": P["green"],
+        "warning_bg_color": P["yellow"], "warning_fg_color": P["crust"], "warning_color": P["yellow"],
+        "error_bg_color": P["red"], "error_fg_color": P["crust"], "error_color": P["red"],
+        "window_bg_color": P["base"], "window_fg_color": P["text"],
+        "view_bg_color": P["base"], "view_fg_color": P["text"],
+        "headerbar_bg_color": P["mantle"], "headerbar_fg_color": P["text"],
+        "headerbar_border_color": P["text"], "headerbar_backdrop_color": P["base"],
+        "headerbar_shade_color": rgba("crust", 0.36),
+        "headerbar_darker_shade_color": rgba("crust", 0.9),
+        "sidebar_bg_color": P["mantle"], "sidebar_fg_color": P["text"],
+        "sidebar_backdrop_color": P["mantle"],
+        "sidebar_shade_color": rgba("crust", 0.25), "sidebar_border_color": rgba("crust", 0.36),
+        "secondary_sidebar_bg_color": mix("base", "mantle"), "secondary_sidebar_fg_color": P["text"],
+        "secondary_sidebar_backdrop_color": mix("base", "mantle"),
+        "secondary_sidebar_shade_color": rgba("crust", 0.25),
+        "secondary_sidebar_border_color": rgba("crust", 0.36),
+        "card_bg_color": rgba("text", 0.06), "card_fg_color": P["text"],
+        "card_shade_color": rgba("crust", 0.36),
+        "dialog_bg_color": P["base"], "dialog_fg_color": P["text"],
+        "popover_bg_color": P["surface0"], "popover_fg_color": P["text"],
+        "popover_shade_color": rgba("crust", 0.25),
+        "thumbnail_bg_color": P["surface0"], "thumbnail_fg_color": P["text"],
+        "shade_color": rgba("crust", 0.25),
+        "scrollbar_outline_color": rgba("crust", 0.95),
+        "panel_bg_color": P["crust"], "panel_fg_color": P["text"],
+    }
+
 
 # Paleta con nombre de GNOME (blue_1 ... dark_5) -> Mocha
 RAMPS = {
@@ -152,25 +154,14 @@ def per_rule(css, fn):
 
 
 # ---------------------------------------------------------------- GTK 3 ----
-def build_gtk3():
-    lines = (SRC / "gtk-3.0" / "gtk.css").read_text().splitlines(keepends=True)
+@lru_cache(maxsize=None)
+def _gtk3_parts(css_path):
+    """(cabecera de @define-color, cuerpo recoloreado): no dependen del acento."""
+    lines = Path(css_path).read_text().splitlines(keepends=True)
     n = 0
     while n < len(lines) and lines[n].startswith("@define-color"):
         n += 1
     header, body = lines[:n], "".join(lines[n:])
-
-    values = {**NAMED, **{k: v for k, v in SEM.items() if not k.startswith("secondary_")}}
-    out, seen = [], set()
-    for ln in header:
-        name, value = re.match(r"@define-color (\S+) (.*);", ln).groups()
-        if name in seen:            # upstream redefine *_color @*_color (bucle)
-            continue
-        seen.add(name)
-        value = values.get(name, value)
-        value = WHITE_RE.sub(P["text"], BLACK_RE.sub(P["crust"], value))
-        out.append(f"@define-color {name} {value};\n")
-    for name, color in P.items():
-        out.append(f"@define-color mocha_{name} {color};\n")
 
     def fix(sel, decls):
         # texto sobre fondos de acento: oscuro, no blanco
@@ -189,20 +180,37 @@ def build_gtk3():
     body = recolor_common(body)
     body = re.sub(r"rgba\(255, 255, 255, ([\d.]+)\)", lambda m: rgba("text", m.group(1)), body)
     body = re.sub(r"rgba\(0, 0, 0, ([\d.]+)\)", lambda m: rgba("crust", m.group(1)), body)
+    return tuple(header), body
 
-    banner = f"/* {NAME} (acento {ACCENT}) - generado por build.py sobre adw-gtk3 v6.5 */\n"
-    css = banner + "".join(out) + body
-    d = OUT / "gtk-3.0"
+
+def build_gtk3(src, out, accent):
+    header, body = _gtk3_parts(str(src / "gtk-3.0" / "gtk.css"))
+    sem = semantic(accent)
+    values = {**NAMED, **{k: v for k, v in sem.items() if not k.startswith("secondary_")}}
+    defs, seen = [], set()
+    for ln in header:
+        name, value = re.match(r"@define-color (\S+) (.*);", ln).groups()
+        if name in seen:            # upstream redefine *_color @*_color (bucle)
+            continue
+        seen.add(name)
+        value = values.get(name, value)
+        value = WHITE_RE.sub(P["text"], BLACK_RE.sub(P["crust"], value))
+        defs.append(f"@define-color {name} {value};\n")
+    for name, color in P.items():
+        defs.append(f"@define-color mocha_{name} {color};\n")
+
+    banner = f"/* {theme_name(accent)} - generado por mochawaita sobre {BASE} */\n"
+    d = out / "gtk-3.0"
     d.mkdir(parents=True)
-    (d / "gtk.css").write_text(css)
-    (d / "gtk-dark.css").write_text(css)
-    build_assets(SRC / "gtk-3.0" / "assets", d / "assets")
-    thumb = SRC / "gtk-3.0" / "thumbnail.png"
+    (d / "gtk.css").write_text(banner + "".join(defs) + body)
+    (d / "gtk-dark.css").symlink_to("gtk.css")
+    build_assets(src / "gtk-3.0" / "assets", d / "assets", accent)
+    thumb = src / "gtk-3.0" / "thumbnail.png"
     if thumb.exists():
-        tint_png(thumb, d / "thumbnail.png")
+        tint_png(thumb, d / "thumbnail.png", accent)
 
 
-def tint_png(src, dst):
+def tint_png(src, dst, accent):
     """Los PNG de adw-gtk3 son grises planos: negro->crust, gris claro->text."""
     from PIL import Image
     im = Image.open(src).convert("RGBA")
@@ -215,7 +223,7 @@ def tint_png(src, dst):
                 continue
             if max(r, g, b) - min(r, g, b) > 24:         # pixel con color: al acento
                 t = min(1.0, (0.299 * r + 0.587 * g + 0.114 * b) / 150)
-                hi_c = rgb(ACCENT)
+                hi_c = rgb(accent)
             else:
                 t = min(1.0, (r + g + b) / 3 / 210)
                 hi_c = hi
@@ -223,24 +231,20 @@ def tint_png(src, dst):
     im.save(dst)
 
 
-def build_assets(src, dst):
+def build_assets(src, dst, accent):
     dst.mkdir(parents=True)
     for f in sorted(src.iterdir()):
         if f.suffix == ".png" and ".symbolic." not in f.name:
-            tint_png(f, dst / f.name)
+            tint_png(f, dst / f.name, accent)
         else:
             shutil.copy2(f, dst / f.name)
 
 
 # ---------------------------------------------------------------- GTK 4 ----
-def css_rgb(value):
-    """rgba(r, g, b, a) -> sintaxis valida tambien en GTK4 (ya lo es)."""
-    return value
-
-
-def override_block():
-    """Bloque de colores valido para el tema GTK4 y para apps libadwaita."""
-    sem = {k: css_rgb(v) for k, v in SEM.items() if not k.startswith("panel_")}
+def override_css(accent):
+    """Bloque de colores valido para el tema GTK4 y para apps libadwaita
+    (lo que va en ~/.config/gtk-4.0/gtk.css)."""
+    sem = {k: v for k, v in semantic(accent).items() if not k.startswith("panel_")}
     defs = "".join(f"@define-color {k} {v};\n" for k, v in {**NAMED, **sem}.items())
     legacy = (
         "@define-color theme_bg_color @window_bg_color;\n"
@@ -273,7 +277,7 @@ def override_block():
         "tooltip.background { background-color: " + rgba("crust", 0.95) + "; color: var(--mocha-text); }\n"
     )
     return (
-        f"/* {NAME} (acento {ACCENT}) - paleta */\n"
+        f"/* {theme_name(accent)} - paleta (generado por mochawaita) */\n"
         + defs + legacy
         + "@media (prefers-color-scheme: dark) {\n" + defs + "}\n"
         + root
@@ -282,58 +286,67 @@ def override_block():
     )
 
 
-def recolor_gtk4(css):
-    css = recolor_common(css)
-    css = re.sub(r"(?i)rgb\(255 255 255\s*/\s*([\d.]+%)\)",
-                 lambda m: "rgb(%d %d %d / %s)" % (*rgb("text"), m.group(1)), css)
-    css = re.sub(r"(?i)rgb\(0 0 (?:0|6|12)\s*/\s*([\d.]+%)\)",
-                 lambda m: "rgb(%d %d %d / %s)" % (*rgb("crust"), m.group(1)), css)
+@lru_cache(maxsize=None)
+def _gtk4_parts(src_dir):
+    """(libadwaita.css, libadwaita-tweaks.css) recoloreados: no dependen del acento."""
+    s = Path(src_dir)
 
     def fix(sel, decls):
         if "linear-gradient(#" in decls:
             decls = re.sub(r"(?<![\w-])color: #[0-9a-fA-F]+", f"color: {P['crust']}", decls)
         return decls
-    return per_rule(css, fix)
 
+    def recolor(css):
+        css = recolor_common(css)
+        css = re.sub(r"(?i)rgb\(255 255 255\s*/\s*([\d.]+%)\)",
+                     lambda m: "rgb(%d %d %d / %s)" % (*rgb("text"), m.group(1)), css)
+        css = re.sub(r"(?i)rgb\(0 0 (?:0|6|12)\s*/\s*([\d.]+%)\)",
+                     lambda m: "rgb(%d %d %d / %s)" % (*rgb("crust"), m.group(1)), css)
+        return per_rule(css, fix)
 
-def build_gtk4():
-    s, d = SRC / "gtk-4.0", OUT / "gtk-4.0"
-    d.mkdir(parents=True)
-    (d / "libadwaita.css").write_text(recolor_gtk4((s / "libadwaita.css").read_text()))
     tweaks = (s / "libadwaita-tweaks.css").read_text()
-    # fuera las definiciones de acento azul de upstream; las pone override_block()
+    # fuera las definiciones de acento azul de upstream; las pone override_css()
     tweaks = re.sub(r"@define-color accent_[a-z_]+ [^;]+;\n", "", tweaks)
     tweaks = re.sub(r":root \{.*?\}\n", "", tweaks, count=1, flags=re.S)
-    (d / "libadwaita-tweaks.css").write_text(recolor_gtk4(tweaks))
-    (d / "mocha.css").write_text(override_block())
-    main = (
-        f"/* {NAME} - generado por build.py sobre adw-gtk3 v6.5 */\n"
+    return recolor((s / "libadwaita.css").read_text()), recolor(tweaks)
+
+
+def build_gtk4(src, out, accent):
+    s, d = src / "gtk-4.0", out / "gtk-4.0"
+    d.mkdir(parents=True)
+    main_css, tweaks = _gtk4_parts(str(s))
+    (d / "libadwaita.css").write_text(main_css)
+    (d / "libadwaita-tweaks.css").write_text(tweaks)
+    (d / "mocha.css").write_text(override_css(accent))
+    (d / "gtk.css").write_text(
+        f"/* {theme_name(accent)} - generado por mochawaita sobre {BASE} */\n"
         "@import url('libadwaita.css');\n"
         "@import url('libadwaita-tweaks.css');\n"
         "@import url('mocha.css');\n"
     )
-    (d / "gtk.css").write_text(main)
-    (d / "gtk-dark.css").write_text(main)
+    (d / "gtk-dark.css").symlink_to("gtk.css")
     shutil.copytree(s / "assets", d / "assets")
 
-    la = ROOT / "libadwaita"
-    la.mkdir(exist_ok=True)
-    (la / "gtk.css").write_text(override_block())
 
-
-def main():
-    if OUT.exists():
-        shutil.rmtree(OUT)
-    OUT.mkdir()
-    (OUT / "index.theme").write_text(
+def build_theme(src, dest_root, accent):
+    """Genera dest_root/Mochawaita-<acento> a partir de src (adw-gtk3-dark)."""
+    if accent not in ACCENTS:
+        raise ValueError(f"acento desconocido: {accent}")
+    name = theme_name(accent)
+    dest_root = Path(dest_root)
+    dest_root.mkdir(parents=True, exist_ok=True)
+    out, tmp = dest_root / name, dest_root / f".{name}.tmp"
+    if tmp.exists():
+        shutil.rmtree(tmp)
+    tmp.mkdir()
+    (tmp / "index.theme").write_text(
         "[Desktop Entry]\nType=X-GNOME-Metatheme\n"
-        f"Name={NAME}\nComment=Catppuccin Mocha ({ACCENT}) sobre adw-gtk3\nEncoding=UTF-8\n\n"
-        f"[X-GNOME-Metatheme]\nGtkTheme={NAME}\n"
+        f"Name={name}\nComment=Catppuccin Mocha ({accent}) con forma de Adwaita\nEncoding=UTF-8\n\n"
+        f"[X-GNOME-Metatheme]\nGtkTheme={name}\nIconTheme=Mochawaita\n"
     )
-    build_gtk3()
-    build_gtk4()
-    print(f"ok: {OUT}  (acento {ACCENT})")
-
-
-if __name__ == "__main__":
-    main()
+    build_gtk3(Path(src), tmp, accent)
+    build_gtk4(Path(src), tmp, accent)
+    if out.exists():
+        shutil.rmtree(out)
+    tmp.rename(out)
+    return out
