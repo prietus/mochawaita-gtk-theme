@@ -13,9 +13,18 @@ libadwaita), so every widget is covered.
 
 ## Installation (Arch Linux)
 
+Install [`mochawaita-gtk-theme-git`](https://aur.archlinux.org/packages/mochawaita-gtk-theme-git)
+from the AUR with your helper of choice:
+
 ```sh
-git clone https://github.com/prietus/mochawaita-gtk-theme
-cd mochawaita-gtk-theme/packaging/arch
+aurgus -S mochawaita-gtk-theme-git
+```
+
+Or build it by hand:
+
+```sh
+git clone https://aur.archlinux.org/mochawaita-gtk-theme-git.git
+cd mochawaita-gtk-theme-git
 makepkg -si
 ```
 
