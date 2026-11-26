@@ -10,6 +10,6 @@ Target = usr/share/applications/*.desktop
 Target = usr/lib/mochawaita/*
 
 [Action]
-Description = Tintando iconos con Mochawaita...
+Description = Tinting icons with Mochawaita...
 When = PostTransaction
 Exec = /usr/bin/mochawaita icons --system --quiet

@@ -1,16 +1,17 @@
 # Mochawaita
 
-**Catppuccin Mocha con forma de Adwaita, para GTK.**
+**Catppuccin Mocha in the shape of Adwaita, for GTK.**
 
-Tema GTK completo con la paleta [Catppuccin Mocha](https://catppuccin.com/palette)
-y la forma de Adwaita/libadwaita, en los 14 acentos. Incluye un tema de iconos
-que tiñe los iconos de Adwaita y los de las aplicaciones instaladas.
+A complete GTK theme using the [Catppuccin Mocha](https://catppuccin.com/palette)
+palette with the look of Adwaita/libadwaita, in all 14 accents. It also ships an
+icon theme that tints the Adwaita icons and the icons of your installed
+applications.
 
-No es un tema escrito desde cero: recolorea
-[adw-gtk3](https://github.com/lassekongo83/adw-gtk3) (el port GTK3 de
-libadwaita), así que todos los widgets están cubiertos.
+It is not written from scratch: it recolors
+[adw-gtk3](https://github.com/lassekongo83/adw-gtk3) (the GTK3 port of
+libadwaita), so every widget is covered.
 
-## Instalación (Arch Linux)
+## Installation (Arch Linux)
 
 ```sh
 git clone https://github.com/prietus/mochawaita-gtk-theme
@@ -18,116 +19,119 @@ cd mochawaita-gtk-theme/packaging/arch
 makepkg -si
 ```
 
-Y para activarlo en tu usuario:
+Then enable it for your user:
 
 ```sh
-mochawaita apply            # acento mauve
-mochawaita apply lavender   # u otro acento
+mochawaita apply            # mauve accent
+mochawaita apply lavender   # or any other accent
 ```
 
-Reinicia las apps GTK abiertas para ver el cambio (`nautilus -q` para Nautilus).
+Restart your open GTK apps to see the change (`nautilus -q` for Nautilus).
 
-Acentos: `rosewater` `flamingo` `pink` `mauve` `red` `maroon` `peach` `yellow`
+Accents: `rosewater` `flamingo` `pink` `mauve` `red` `maroon` `peach` `yellow`
 `green` `teal` `sky` `sapphire` `blue` `lavender`.
 
-## Qué incluye
+## What you get
 
-| Parte | Cómo se aplica |
+| Part | How it is applied |
 |---|---|
-| GTK3 | temas `Mochawaita-<acento>` en `/usr/share/themes` |
-| GTK4 sin libadwaita | los mismos temas |
-| Apps libadwaita (Nautilus, etc.) | ignoran el tema GTK; `apply` las recolorea con `~/.config/gtk-4.0/gtk.css` |
-| Iconos | tema de iconos `Mochawaita` en `/usr/share/icons`, hereda de Adwaita |
+| GTK3 | `Mochawaita-<accent>` themes in `/usr/share/themes` |
+| GTK4 without libadwaita | the same themes |
+| libadwaita apps (Nautilus, etc.) | they ignore the GTK theme; `apply` recolors them through `~/.config/gtk-4.0/gtk.css` |
+| Icons | `Mochawaita` icon theme in `/usr/share/icons`, inherits from Adwaita |
 
-GTK2 y Qt quedan fuera.
+GTK2 and Qt are not covered.
 
-## El comando `mochawaita`
+## The `mochawaita` command
 
-| Comando | Qué hace |
+| Command | What it does |
 |---|---|
-| `mochawaita apply [acento]` | activa tema e iconos para tu usuario |
-| `mochawaita revert` | deshace `apply` |
-| `mochawaita status` | muestra qué hay instalado y activo |
-| `sudo mochawaita icons --system [acento]` | regenera los iconos de sistema; con acento, cambia el color de las carpetas |
-| `mochawaita icons [acento]` | genera una copia de los iconos en tu home |
-| `mochawaita build <dir> [acento...]` | genera los temas GTK (lo usa el `PKGBUILD`) |
+| `mochawaita apply [accent]` | enables the theme and icons for your user |
+| `mochawaita revert` | undoes `apply` |
+| `mochawaita status` | shows what is installed and active |
+| `sudo mochawaita icons --system [accent]` | regenerates the system icons; with an accent, changes the folder color |
+| `mochawaita icons [accent]` | generates a copy of the icons in your home |
+| `mochawaita build <dir> [accent...]` | generates the GTK themes (used by the `PKGBUILD`) |
 
-`apply` toca solo tu usuario:
+`apply` only touches your user:
 
 - gsettings: `gtk-theme`, `icon-theme`, `color-scheme`, `accent-color`
-- `~/.config/gtk-4.0/gtk.css` y `~/.config/gtk-{3,4}.0/settings.ini`
-  (solo si no existen o son de mochawaita; si son tuyos, avisa y no los pisa)
-- `~/.config/fuzzel/fuzzel.ini`, si existe: añade `icon-theme=Mochawaita`
-  (fuzzel no lee el tema de iconos de GTK). Si ya tiene otro, no lo toca.
+- `~/.config/gtk-4.0/gtk.css` and `~/.config/gtk-{3,4}.0/settings.ini`
+  (only if they do not exist or were written by mochawaita; if they are yours,
+  it warns and leaves them alone)
+- `~/.config/fuzzel/fuzzel.ini`, if present: adds `icon-theme=Mochawaita`
+  (fuzzel does not read the GTK icon theme). If another one is set, it is left
+  alone.
 
-`revert` deja las claves de gsettings en el valor por defecto de GNOME, no en el
-que tuvieras antes.
+`revert` resets the gsettings keys to the GNOME defaults, not to whatever you
+had before.
 
-## Iconos
+## Icons
 
-El tema de iconos se genera en cada máquina, porque depende de las apps
-instaladas:
+The icon theme is generated on each machine, because it depends on the
+installed apps:
 
-- **Adwaita**: carpetas, tipos de archivo, dispositivos. Las carpetas toman el
-  color de acento.
-- **Aplicaciones**: los iconos de `hicolor` y `pixmaps` de `/usr/share`,
-  `/usr/local/share` y Flatpak de sistema, teñidos al tono Mocha más cercano.
-- Los iconos simbólicos no se tocan: GTK ya los pinta con el color del texto.
+- **Adwaita**: folders, file types, devices. Folders take the accent color.
+- **Applications**: the `hicolor` and `pixmaps` icons from `/usr/share`,
+  `/usr/local/share` and system Flatpak, tinted to the closest Mocha hue.
+- Symbolic icons are left alone: GTK already paints them in the text color.
 
-El paquete instala un hook de pacman que los regenera solo cuando cambian los
-iconos o lanzadores instalados.
+The package installs a pacman hook that regenerates them automatically whenever
+installed icons or launchers change.
 
-El color de las carpetas es único para todo el sistema (`/etc/mochawaita.conf`,
-por defecto `mauve`) y no cambia con `apply`. Para cambiarlo:
+The folder color is system-wide (`/etc/mochawaita.conf`, `mauve` by default) and
+does not change with `apply`. To change it:
 
 ```sh
 sudo mochawaita icons --system blue
 ```
 
-Las apps instaladas solo en tu home (o Flatpak de usuario) no las ve el hook.
-Para incluirlas, `mochawaita icons` genera una copia completa en
-`~/.local/share/icons`, que tiene prioridad sobre la de sistema; esa copia no se
-actualiza sola, hay que repetir el comando (o `mochawaita apply`) cuando
-instales apps.
+Apps installed only in your home (or user Flatpak) are not seen by the hook. To
+include them, `mochawaita icons` generates a full copy in
+`~/.local/share/icons`, which takes priority over the system one. That copy is
+not kept up to date: rerun the command (or `mochawaita apply`) after installing
+apps.
 
-## Sin empaquetar
+## Without packaging
 
-Desde un checkout del repo, `bin/mochawaita apply [acento]` genera el tema y los
-iconos en `~/.local/share` y los activa, sin instalar nada en el sistema.
-Requiere Python 3 con Pillow, `rsvg-convert` (librsvg) y `adwaita-icon-theme`.
-En ese modo no hay hook: repite el comando tras instalar apps.
+From a checkout of the repo, `bin/mochawaita apply [accent]` generates the theme
+and icons in `~/.local/share` and enables them, without installing anything
+system-wide. It needs Python 3 with Pillow, `rsvg-convert` (librsvg) and
+`adwaita-icon-theme`. There is no hook in this mode: rerun the command after
+installing apps.
 
-## Estructura
+## Layout
 
 ```
-bin/mochawaita        lanzador del comando
-mochawaita/theme.py   genera los temas GTK (paleta y mapeo de colores)
-mochawaita/icons.py   genera el tema de iconos
+bin/mochawaita        command launcher
+mochawaita/theme.py   generates the GTK themes (palette and color mapping)
+mochawaita/icons.py   generates the icon theme
 mochawaita/cli.py     apply / revert / icons / build / status
-src/adw-gtk3-dark/    base sin modificar (adw-gtk3 v6.5)
-packaging/arch/       PKGBUILD, hook de pacman y configuración
+src/adw-gtk3-dark/    unmodified base (adw-gtk3 v6.5)
+packaging/arch/       PKGBUILD, pacman hook and configuration
 ```
 
-Para cambiar qué color va en cada sitio (fondo de ventana, barras, popovers…)
-edita `semantic()` en `mochawaita/theme.py`. El contraste de los iconos se
-ajusta con `DIM`, `DIM_NEUTRAL` y `NEUTRAL_GAMMA` en `mochawaita/icons.py`.
+To change which color goes where (window background, bars, popovers…), edit
+`semantic()` in `mochawaita/theme.py`. Icon contrast is tuned with `DIM`,
+`DIM_NEUTRAL` and `NEUTRAL_GAMMA` in `mochawaita/icons.py`.
 
-## Limitaciones
+## Limitations
 
-- Las apps Flatpak no ven los temas GTK del sistema por defecto.
-- Los iconos PNG antiguos de `AdwaitaLegacy` se heredan sin teñir.
-- Una app cuyo `.desktop` use una ruta absoluta como icono no se puede
-  sustituir por tema.
-- Los iconos casi negros quedan poco visibles sobre el fondo oscuro.
+- Flatpak apps do not see system GTK themes by default.
+- The old PNG icons from `AdwaitaLegacy` are inherited untinted.
+- An app whose `.desktop` file uses an absolute path as its icon cannot be
+  overridden by a theme.
+- Near-black icons are hard to see on the dark background.
 
-## Licencia y créditos
+## License and credits
 
-LGPL-2.1-or-later, ver [LICENSE](LICENSE).
+LGPL-2.1-or-later, see [LICENSE](LICENSE).
 
-- `src/adw-gtk3-dark/` y el CSS generado derivan de
+- `src/adw-gtk3-dark/` and the generated CSS derive from
   [adw-gtk3](https://github.com/lassekongo83/adw-gtk3) (LGPL-2.1).
-- La paleta es de [Catppuccin](https://github.com/catppuccin/catppuccin) (MIT).
-- Los iconos generados derivan de
+- The palette is from [Catppuccin](https://github.com/catppuccin/catppuccin) (MIT).
+- The generated icons derive from
   [adwaita-icon-theme](https://gitlab.gnome.org/GNOME/adwaita-icon-theme)
-  (LGPL-3.0 / CC-BY-SA-3.0) y de los iconos de cada aplicación, que conservan
-  su propia licencia; por eso se generan en cada máquina y no se distribuyen.
+  (LGPL-3.0 / CC-BY-SA-3.0) and from each application's own icons, which keep
+  their own licenses; that is why they are generated on each machine and not
+  distributed.
