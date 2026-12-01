@@ -68,6 +68,8 @@ GTK2 and Qt are not covered.
 - `~/.config/gtk-4.0/gtk.css` and `~/.config/gtk-{3,4}.0/settings.ini`
   (only if they do not exist or were written by mochawaita; if they are yours,
   it warns and leaves them alone)
+- `~/.local/share/icons/Mochawaita-<accent>`: the folders in your accent, when
+  it is not the system-wide one (see [Icons](#icons))
 - `~/.config/fuzzel/fuzzel.ini`, if present: adds `icon-theme=Mochawaita`
   (fuzzel does not read the GTK icon theme). If another one is set, it is left
   alone.
@@ -88,8 +90,12 @@ installed apps:
 The package installs a pacman hook that regenerates them automatically whenever
 installed icons or launchers change.
 
-The folder color is system-wide (`/etc/mochawaita.conf`, `mauve` by default) and
-does not change with `apply`. To change it:
+The folder color of the system icons is one for everybody
+(`/etc/mochawaita.conf`, `mauve` by default). `apply` with another accent
+gives your user folders of that color anyway: it writes a small icon theme,
+`Mochawaita-<accent>`, in `~/.local/share/icons` with just the folders, which
+takes everything else from the system one, and makes it your icon theme. To
+change the system color instead:
 
 ```sh
 sudo mochawaita icons --system blue

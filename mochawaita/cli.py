@@ -134,7 +134,10 @@ def cmd_apply(args):
     print(f"theme: {where}")
 
     # icons: the system ones (kept fresh by the hook) or a copy in the home
+    # The system folders have one color for everybody: with another accent,
+    # the user gets a small theme of their own with just the folders.
     sys_icons = (SYS_ICONS / ICON_THEME).is_dir()
+    icon_theme = ICON_THEME
     if (user_icons / ICON_THEME).is_dir() or not sys_icons:
         path, n, n_apps = icons.build_icons(accent, user_icons)
         print(f"icons: {path}  ({n} from Adwaita + {n_apps} from apps, {accent} folders)")
@@ -142,8 +145,9 @@ def cmd_apply(args):
         sys_acc = system_accent() or DEFAULT_ACCENT
         print(f"icons: {SYS_ICONS / ICON_THEME}  ({sys_acc} folders)")
         if sys_acc != accent:
-            print(f"  folders are system-wide and stay {sys_acc}; to change them:\n"
-                  f"    sudo mochawaita icons --system {accent}")
+            path, n = icons.build_folders(accent, user_icons)
+            icon_theme = icons.folders_theme(accent)
+            print(f"icons: {path}  ({n} {accent} folders over the system ones)")
 
     conf = config_home()
     # libadwaita apps ignore gtk-theme: they are recolored through the user gtk.css
@@ -160,14 +164,14 @@ def cmd_apply(args):
         if owned(ini, INI_MARK):
             ini.parent.mkdir(parents=True, exist_ok=True)
             ini.write_text(f"{INI_MARK}\n[Settings]\ngtk-theme-name={name}\n"
-                           f"gtk-icon-theme-name={ICON_THEME}\n"
+                           f"gtk-icon-theme-name={icon_theme}\n"
                            "gtk-application-prefer-dark-theme=true\n")
         else:
             print(f"WARNING: {ini} already exists; set gtk-theme-name={name} by hand if needed.")
 
     if shutil.which("gsettings"):
         gsettings("set", IFACE, "gtk-theme", name)
-        gsettings("set", IFACE, "icon-theme", ICON_THEME)
+        gsettings("set", IFACE, "icon-theme", icon_theme)
         gsettings("set", IFACE, "color-scheme", "prefer-dark")
         gsettings("set", IFACE, "accent-color", GNOME_ACCENT[accent])
     else:
@@ -187,7 +191,8 @@ def cmd_revert(args):
             ini.unlink()
     for d in (data_home() / "themes").glob("Mochawaita-*"):
         shutil.rmtree(d)
-    shutil.rmtree(data_home() / "icons" / ICON_THEME, ignore_errors=True)
+    for d in (data_home() / "icons").glob(f"{ICON_THEME}*"):
+        shutil.rmtree(d, ignore_errors=True)
     for key in ("gtk-theme", "icon-theme", "accent-color"):
         gsettings("reset", IFACE, key)
     fuzzel_unset()

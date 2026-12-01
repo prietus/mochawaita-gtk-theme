@@ -307,6 +307,66 @@ def build_apps(out, dirs, log):
     return sections, n_svg + n_png
 
 
+def is_folder(d, name):
+    """Icons that take the accent. Plain folders are requested as
+    mimetypes/inode-directory."""
+    return d.endswith("/places") or "directory" in name or "folder" in name
+
+
+def folders_theme(accent):
+    return f"{ICON_THEME}-{accent}"
+
+
+def build_folders(accent, dest_root):
+    """Generate dest_root/Mochawaita-<accent>: only the icons that take the
+    accent (the folders), everything else inherited from Mochawaita. It lets
+    a user have folders of another color than the system-wide ones. Returns
+    (path, n_icons)."""
+    if accent not in ACCENTS:
+        raise ValueError(f"unknown accent: {accent}")
+    dest_root = Path(dest_root)
+    dest_root.mkdir(parents=True, exist_ok=True)
+    name = folders_theme(accent)
+    final, out = dest_root / name, dest_root / f".{name}.tmp"
+    if out.exists():
+        shutil.rmtree(out)
+    sections, count = [], 0
+    for d, context in DIRS.items():
+        s = ADWAITA / d
+        files = sorted(f for f in s.iterdir() if is_folder(d, f.name)) if s.is_dir() else []
+        if not files:
+            continue
+        o = out / d
+        o.mkdir(parents=True)
+        for f in files:
+            if f.is_symlink():
+                os.symlink(os.readlink(f), o / f.name)
+            elif f.suffix == ".svg":
+                tint_svg(f, o / f.name, True, accent)
+                count += 1
+            elif f.suffix == ".png":
+                tint_png(f, o / f.name, True, accent)
+                count += 1
+        if d.startswith("scalable"):
+            sections.append(f"[{d}]\nContext={context}\nSize=128\nMinSize=8\nMaxSize=512\nType=Scalable\n")
+        else:
+            sections.append(f"[{d}]\nContext={context}\nSize=16\nType=Fixed\n")
+    dirs = ",".join(d for d in DIRS if (out / d).is_dir())
+    (out / "index.theme").write_text(
+        f"[Icon Theme]\nName={name}\n"
+        f"Comment=Mochawaita with {accent} folders\n"
+        f"Example=folder\nInherits={ICON_THEME},Adwaita,AdwaitaLegacy,hicolor\nDirectories={dirs}\n\n"
+        + "\n".join(sections)
+    )
+    if final.exists():
+        shutil.rmtree(final)
+    out.rename(final)
+    if shutil.which("gtk-update-icon-cache"):
+        subprocess.run(["gtk-update-icon-cache", "-q", "-f", str(final)],
+                       check=False, capture_output=True)
+    return final, count
+
+
 def build_icons(accent, dest_root, system=False, log=print):
     """Generate dest_root/Mochawaita and swap it in at once. Returns
     (path, n_adwaita_icons, n_app_icons)."""
@@ -325,8 +385,7 @@ def build_icons(accent, dest_root, system=False, log=print):
         o = out / d
         o.mkdir(parents=True)
         for f in sorted(s.iterdir()):
-            # plain folders are requested as mimetypes/inode-directory
-            folder = d.endswith("/places") or "directory" in f.name or "folder" in f.name
+            folder = is_folder(d, f.name)
             if f.is_symlink():
                 os.symlink(os.readlink(f), o / f.name)
             elif f.suffix == ".svg":
